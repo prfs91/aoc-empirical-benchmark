@@ -102,28 +102,19 @@ Rodada;Single_Core;Multi_Core
 O projeto segue uma arquitetura de dados em camadas. A camada bruta (`data/raw/`) é imutável; cada etapa lê a camada anterior e grava uma nova base em `data/processed/`, o que dá **linhagem rastreável** e permite reexecutar qualquer etapa isoladamente. A lógica reutilizável fica em módulos Python (`src/`); o `main.ipynb` orquestra as etapas e documenta a metodologia ao lado do código.
  
 ```mermaid
-flowchart LR
-    subgraph Coleta
-        GB["Geekbench 6<br/>20 rodadas"] --> TXT["scores_maqX.txt"]
-        HW["HWiNFO64<br/>log por rodada"] --> CSV["maqX_rodada_NN.csv"]
-    end
-    subgraph Processamento
-        CSV --> E1["1. Completude"]
-        E1 --> E2["2. Consolidação<br/>30.840 × 869"]
-        E2 --> E3["3. Seleção A, B, F<br/>15.088 × 869"]
-        E3 --> E4["4. Higienização<br/>570 colunas"]
-        E4 --> E5["5. Correção de codificação"]
-        E5 --> E6["6. Seleção de variáveis<br/>25 colunas"]
-        E6 --> E7["7. Conferência de sensores"]
-        E7 --> E8["8. Imputação"]
-        TXT --> E9["9. Scores consolidados<br/>60 rodadas"]
-    end
-    subgraph Analise["Análise e saídas"]
-        E8 --> E10["10. Estatística por pilar<br/>amostra → rodada → máquina"]
-        E9 --> E10
-        E10 --> F1["Figuras PDF<br/>300 DPI, 3 paletas"]
-        E10 --> F2["Tabelas LaTeX"]
-    end
+%%{init: {"flowchart": {"wrappingWidth": 360, "rankSpacing": 40}}}%%
+flowchart TB
+    COL["<b>Coleta experimental</b><br/>Geekbench 6 + HWiNFO64<br/>6 máquinas × 20 rodadas"]
+    RAW[("<b>Camada bruta</b> · data/raw/<br/>121 logs CSV + 6 arquivos de scores")]
+    ETL["<b>Pipeline de dados</b> · main.ipynb + src/<br/>ingestão → limpeza → imputação → agregação"]
+    PROC[("<b>Camada analítica</b> · data/processed/<br/>bases intermediárias + estatística por pilar")]
+    OUT["<b>Apresentação</b><br/>90 figuras PDF · tabelas LaTeX · artigo SBC"]
+    COL --> RAW --> ETL --> PROC --> OUT
+ 
+    classDef etapa fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D2A4D
+    classDef dado fill:#FFF8E1,stroke:#B26A00,stroke-width:2px,color:#3E2600
+    class COL,ETL,OUT etapa
+    class RAW,PROC dado
 ```
  
 | Camada | Local | Conteúdo |
@@ -134,6 +125,44 @@ flowchart LR
 | Apresentação | `data/figures/final/`, `data/processed/*.png`, `tabela_latex_sbc_*.tex` | figuras e tabelas do artigo |
  
 ## 5. Pipeline de dados
+ 
+O pipeline tem 11 etapas, agrupadas em três fases. Cada etapa grava um artefato próprio, o que permite inspecionar ou reexecutar qualquer ponto da cadeia.
+ 
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 230, "nodeSpacing": 30, "rankSpacing": 35}}}%%
+flowchart LR
+    subgraph F1["<b>Fase 1 · Ingestão</b>"]
+        direction TB
+        E1["<b>1 · Completude</b><br/>20 CSV + 1 TXT por máquina"]
+        E2["<b>2 · Consolidação</b><br/>121 logs → 30.840 × 869"]
+        E3["<b>3 · Seleção</b><br/>máquinas A, B e F<br/>15.088 linhas"]
+        E1 --> E2 --> E3
+    end
+    subgraph F2["<b>Fase 2 · Limpeza e qualidade</b>"]
+        direction TB
+        E4["<b>4 · Higienização</b><br/>869 → 570 colunas"]
+        E5["<b>5 · Codificação</b><br/>correção de texto"]
+        E6["<b>6 · Variáveis</b><br/>570 → 25 colunas"]
+        E7["<b>7 · Conferência</b><br/>sensores duplicados"]
+        E8["<b>8 · Imputação</b><br/>GPU ausente na B"]
+        E4 --> E5 --> E6 --> E7 --> E8
+    end
+    subgraph F3["<b>Fase 3 · Análise e saídas</b>"]
+        direction TB
+        E9["<b>9 · Scores</b><br/>60 rodadas do Geekbench"]
+        E10["<b>10 · Estatística</b><br/>amostra → rodada → máquina"]
+        E11["<b>11 · Saídas</b><br/>figuras PDF e tabelas LaTeX"]
+        E9 --> E10 --> E11
+    end
+    F1 --> F2 --> F3
+ 
+    classDef ingest fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D2A4D
+    classDef clean fill:#FFF3E0,stroke:#E65100,stroke-width:2px,color:#4E2600
+    classDef analise fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px,color:#123D16
+    class E1,E2,E3 ingest
+    class E4,E5,E6,E7,E8 clean
+    class E9,E10,E11 analise
+```
  
 | # | Etapa | Operação | Saída em `data/processed/` | Dimensão |
 |---|---|---|---|---|
@@ -473,4 +502,3 @@ Projeto desenvolvido em grupo na disciplina de Arquitetura e Organização de Co
 **Orientação:** Prof. Dr. Iago Medeiros.
  
 A coleta nas máquinas e as definições experimentais (número de rodadas e variáveis críticas) foram feitas em conjunto pela equipe. Pamella Roberta estruturou o repositório e versionou o código, os dados e a documentação; por isso, todos os commits estão em seu nome.
- 
